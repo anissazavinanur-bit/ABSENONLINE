@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Absensi Online</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide-react@0.378.0/dist/lucide-react.js"></script>
+    <script src="https://unpkg.com/lucide-icons@0.378.0/dist/lucide.min.js"></script>
+    <!-- Chart.js for graphs -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Supabase Client -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        /* Custom Font */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* Page transition effect */
+        .page {
+            display: none;
+            animation: fadeInPage 0.5s ease-in-out;
+        }
+        
+        .auth-form {
+            display: none;
+            animation: fadeInForm 0.4s ease-in-out;
+        }
+
+        .page.active, .auth-form.active {
+            display: block;
+        }
+        
+        /* Spinner Loader */
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+
+        @keyframes fadeInPage {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes fadeInForm {
+            from { opacity: 0; transform: scale(0.98); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        
+        /* Custom scrollbar for better aesthetics */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+        /* Dark mode styles */
+        .dark {
+            --bg-color: #1e293b;
+            --card-color: #334155;
+            --text-color: #f1f5f9;
+            --text-secondary-color: #94a3b8;
+            --border-color: #475569;
+            --accent-color: #38bdf8;
+        }
+
+        body.dark { background-color: var(--bg-color); color: var(--text-color); }
+        .dark .bg-card { background-color: var(--card-color); }
+        .dark .text-main { color: var(--text-color); }
+        .dark .text-secondary { color: var(--text-secondary-color); }
+        .dark .border-custom { border-color: var(--border-color); }
+        .dark .bg-accent { background-color: var(--accent-color); }
+        .dark .text-accent { color: var(--accent-color); }
+        .dark .hover\:bg-hover:hover { background-color: #475569; }
+        .dark select, .dark input { background-color: #475569; color: var(--text-color); }
+        .dark .bg-gray-100 { background-color: #334155; }
+        .dark .bg-gray-50 { background-color: #475569; }
+        .dark .bg-white { background-color: var(--card-color); }
+
+        /* Calendar styles */
+        .calendar-day.other-month {
+            color: #94a3b8;
+        }
+        .calendar-day .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            bottom: 6px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+        .calendar-day.today {
+            background-color: #ecf8ff;
+            border-radius: 50%;
+        }
+        .dark .calendar-day.today {
+            background-color: #0c4a6e;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 transition-colors duration-300">
+
+    <div id="app" class="max-w-7xl mx-auto">
+        
+        <!-- =================================================================== -->
+        <!--                  AUTH PAGE (LOGIN, REGISTER, ADMIN)                 -->
+        <!-- =================================================================== -->
+        <div id="authPage" class="page active min-h-screen flex flex-col items-center justify-center p-4 bg-gradient-to-br from-sky-100 to-green-100">
+            <div class="w-full max-w-md">
+                <!-- User Login Form -->
+                <div id="userLoginForm" class="auth-form active">
+                    <div class="text-center mb-8">
+                        <div class="inline-block bg-white p-4 rounded-full shadow-lg">
+                             <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#0ea5e9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-graduation-cap"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.084a1 1 0 0 0 0 1.838l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12v5a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3v-5"/></svg>
+                        </div>
+                        <h1 class="text-3xl font-bold text-slate-800 mt-4">Absensi Sekolah Digital</h1>
+                        <p class="text-slate-500">Login untuk Siswa & Guru</p>
+                    </div>
+
+                    <div class="bg-white p-8 rounded-2xl shadow-xl">
+                        <form onsubmit="event.preventDefault(); login('user');">
+                            <div class="mb-4">
+                                <label for="login-email" class="block text-sm font-medium text-slate-600 mb-2">Email</label>
+                                <input type="email" id="login-email" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500" placeholder="Masukkan Email Anda" required>
+                            </div>
+                            <div class="mb-6">
+                                <label for="login-password" class="block text-sm font-medium text-slate-600 mb-2">Password</label>
+                                <input type="password" id="login-password" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500" placeholder="••••••••" required>
+                            </div>
+                            <button type="submit" id="login-button" class="w-full bg-sky-500 text-white font-bold py-3 px-4 rounded-lg hover:bg-sky-600 transition-colors duration-300 shadow-md flex items-center justify-center">
+                                <span class="button-text">Login</span>
+                                <div class="loader hidden"></div>
+                            </button>
+                        </form>
+                        <div class="my-4 flex items-center">
+                            <div class="flex-grow border-t border-slate-300"></div><span class="px-2 text-slate-500 text-sm">atau</span><div class="flex-grow border-t border-slate-300"></div>
+                        </div>
+                        <button onclick="showAlert('Fitur sidik jari tidak terhubung dengan database Supabase di versi ini.', 'info')" class="w-full bg-slate-700 text-white font-bold py-3 px-4 rounded-lg hover:bg-slate-800 transition-colors duration-300 flex items-center justify-center gap-2 shadow-md">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-fingerprint"><path d="M2 12C2 6.5 6.5 2 12 2a10 10 0 0 1 8 4"/><path d="M5 19.5A8.5 8.5 0 0 1 12 11a8.5 8.5 0 0 1 7 8.5"/><path d="M12 11v1.5"/><path d="M12 5.5V7"/><path d="M16 8.5v4.5a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V8.5"/><path d="M16 8.5a2 2 0 0 1-2-2h-4a2 2 0 0 1-2 2"/><path d="M8.5 13a2.5 2.5 0 0 0 5 0"/></svg>
+                            Login dengan Sidik Jari
+                        </button>
+                        <p class="text-center text-sm text-slate-600 mt-6">
+                            Belum punya akun? <a href="#" onclick="showAuthForm('register')" class="font-medium text-sky-600 hover:underline">Daftar di sini</a>
+                        </p>
+                    </div>
+                    <a href="#" onclick="showAuthForm('adminLogin')" class="block text-center mt-6 text-sm text-slate-600 hover:text-sky-600 transition-colors">Login sebagai Admin &rarr;</a>
+                </div>
+
+                <!-- Register Form -->
+                <div id="registerForm" class="auth-form">
+                    <div class="text-center mb-8">
+                        <div class="inline-block bg-white p-4 rounded-full shadow-lg">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-user-plus"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg>
+                        </div>
+                       <h1 class="text-3xl font-bold text-slate-800 mt-4">Buat Akun Baru</h1>
+                       <p class="text-slate-500">Daftar sebagai Siswa atau Guru</p>
+                   </div>
+   
+                   <div class="bg-white p-8 rounded-2xl shadow-xl">
+                       <form onsubmit="event.preventDefault(); register();">
+                           <div class="mb-4">
+                               <label for="reg-nama" class="block text-sm font-medium text-slate-600 mb-2">Nama Lengkap</label>
+                               <input type="text" id="reg-nama" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="Nama Anda" required>
+                           </div>
+                            <div class="mb-4">
+                               <label for="reg-email" class="block text-sm font-medium text-slate-600 mb-2">Email</label>
+                               <input type="email" id="reg-email" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="contoh@email.com" required>
+                           </div>
+                           <div class="mb-4">
+                               <label for="reg-kelas" class="block text-sm font-medium text-slate-600 mb-2">Kelas / Jabatan</label>
+                               <select id="reg-kelas" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white" required>
+                                    <option value="" disabled selected>Pilih Kelas atau Jabatan</option>
+                                    <option value="Guru">Guru</option>
+                                    <option value="XII-A">XII-A</option>
+                                    <option value="XII-B">XII-B</option>
+                                    <option value="XII-C">XII-C</option>
+                                    <option value="XII-D">XII-D</option>
+                                    <option value="XII-E">XII-E</option>
+                                    <option value="XII-F">XII-F</option>
+                                    <option value="XII-G">XII-G</option>
+                                    <option value="XII-H">XII-H</option>
+                                    <option value="XII-I">XII-I</option>
+                                    <option value="XII-J">XII-J</option>
+                                    <option value="XII-K">XII-K</option>
+                                    <option value="XII-L">XII-L</option>
+                               </select>
+                           </div>
+                           <div class="mb-6">
+                               <label for="reg-password" class="block text-sm font-medium text-slate-600 mb-2">Password</label>
+                               <input type="password" id="reg-password" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="••••••••" required>
+                           </div>
+                           <button type="submit" id="register-button" class="w-full bg-emerald-500 text-white font-bold py-3 px-4 rounded-lg hover:bg-emerald-600 transition-colors duration-300 shadow-md flex items-center justify-center">
+                               <span class="button-text">Daftar</span>
+                               <div class="loader hidden"></div>
+                           </button>
+                       </form>
+                        <p class="text-center text-sm text-slate-600 mt-6">
+                           Sudah punya akun? <a href="#" onclick="showAuthForm('userLogin')" class="font-medium text-emerald-600 hover:underline">Login di sini</a>
+                       </p>
+                   </div>
+                </div>
+
+                <!-- Admin Login Form -->
+                <div id="adminLoginForm" class="auth-form">
+                    <div class="text-center mb-8">
+                        <div class="inline-block bg-white p-4 rounded-full shadow-lg">
+                           <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-shield-check"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+                        </div>
+                       <h1 class="text-3xl font-bold text-slate-800 mt-4">Login Admin</h1>
+                       <p class="text-slate-500">Akses panel kontrol utama</p>
+                   </div>
+   
+                   <div class="bg-white p-8 rounded-2xl shadow-xl">
+                       <form onsubmit="event.preventDefault(); login('admin');">
+                           <div class="mb-4">
+                               <label for="admin-email" class="block text-sm font-medium text-slate-600 mb-2">Username Admin</label>
+                               <input type="text" id="admin-email" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="username_admin" required>
+                           </div>
+                           <div class="mb-6">
+                               <label for="admin-password" class="block text-sm font-medium text-slate-600 mb-2">Password</label>
+                               <input type="password" id="admin-password" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="••••••••" required>
+                           </div>
+                           <button type="submit" class="w-full bg-indigo-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-indigo-700 transition-colors duration-300 shadow-md">Login</button>
+                       </form>
+                       <p class="text-center text-sm text-slate-600 mt-6">
+                           <a href="#" onclick="showAuthForm('userLogin')" class="hover:underline">Kembali ke login siswa/guru</a>
+                       </p>
+                   </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- =================================================================== -->
+        <!--                  USER DASHBOARD (Siswa & Guru)                      -->
+        <!-- =================================================================== -->
+        <div id="dashboardPage" class="page p-4 md:p-6 bg-card text-main">
+            <header class="flex justify-between items-center mb-8">
+                <div>
+                    <h1 id="welcome-message" class="text-2xl md:text-3xl font-bold">Selamat Datang</h1>
+                    <p id="user-info" class="text-md text-secondary"><span id="currentDate" class="font-medium"></span></p>
+                </div>
+                <button onclick="logout()" class="p-2 rounded-full hover:bg-red-100 dark:hover:bg-red-900/50 transition-colors">
+                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-log-out text-red-500"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+                </button>
+            </header>
+
+            <main>
+                <!-- Opsi Utama -->
+                <section class="mb-8">
+                    <h2 class="text-xl font-semibold mb-4 text-main">Menu Utama</h2>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <!-- Absen Hari Ini -->
+                        <div onclick="showAbsenModal()" class="bg-white dark:bg-card p-6 rounded-2xl text-center shadow-lg hover:shadow-xl hover:-translate-y-1 transform transition-all duration-300 cursor-pointer">
+                            <div class="mx-auto w-16 h-16 mb-3 rounded-full bg-sky-100 dark:bg-sky-900 flex items-center justify-center">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#0ea5e9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-calendar-check"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/><path d="m9 16 2 2 4-4"/></svg>
+                            </div>
+                            <h3 class="font-semibold text-main">Absen Hari Ini</h3>
+                        </div>
+                        <!-- Rekapan Absen -->
+                        <div onclick="showPage('rekapAbsenPage')" class="bg-white dark:bg-card p-6 rounded-2xl text-center shadow-lg hover:shadow-xl hover:-translate-y-1 transform transition-all duration-300 cursor-pointer">
+                            <div class="mx-auto w-16 h-16 mb-3 rounded-full bg-emerald-100 dark:bg-emerald-900 flex items-center justify-center">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bar-chart-3"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+                            </div>
+                            <h3 class="font-semibold text-main">Rekapan Absen</h3>
+                        </div>
+                        <!-- Pemberitahuan -->
+                        <div onclick="showPage('notifikasiPage')" class="bg-white dark:bg-card p-6 rounded-2xl text-center shadow-lg hover:shadow-xl hover:-translate-y-1 transform transition-all duration-300 cursor-pointer relative">
+                             <span class="absolute top-4 right-4 flex h-3 w-3">
+                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                                <span class="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
+                            </span>
+                            <div class="mx-auto w-16 h-16 mb-3 rounded-full bg-amber-100 dark:bg-amber-900 flex items-center justify-center">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bell"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                            </div>
+                            <h3 class="font-semibold text-main">Pemberitahuan</h3>
+                        </div>
+                        <!-- Jadwal Pelajaran -->
+                        <div onclick="showPage('jadwalPage')" class="bg-white dark:bg-card p-6 rounded-2xl text-center shadow-lg hover:shadow-xl hover:-translate-y-1 transform transition-all duration-300 cursor-pointer">
+                            <div class="mx-auto w-16 h-16 mb-3 rounded-full bg-indigo-100 dark:bg-indigo-900 flex items-center justify-center">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-book-open-text"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/><path d="M6 8h2"/><path d="M6 12h2"/><path d="M16 8h2"/><path d="M16 12h2"/></svg>
+                            </div>
+                            <h3 class="font-semibold text-main">Jadwal Pelajaran</h3>
+                        </div>
+                    </div>
+                </section>
+                
+                <!-- Pengaturan -->
+                 <section>
+                    <h2 class="text-xl font-semibold mb-4 text-main">Pengaturan</h2>
+                    <div class="bg-white dark:bg-card p-4 rounded-2xl shadow-lg">
+                        <div class="flex justify-between items-center">
+                            <div class="flex items-center gap-3">
+                                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-moon-star"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/><path d="M19 3v4"/><path d="M21 5h-4"/></svg>
+                                <span class="font-medium text-main">Tema Gelap</span>
+                            </div>
+                           <button onclick="toggleTheme()" class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors bg-gray-200 dark:bg-sky-500" id="theme-toggle">
+                                <span class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform translate-x-1 dark:translate-x-6"></span>
+                            </button>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+        
+        <!-- =================================================================== -->
+        <!--                  HALAMAN REKAPAN ABSEN (REWORKED)                   -->
+        <!-- =================================================================== -->
+        <div id="rekapAbsenPage" class="page p-4 md:p-6 bg-card text-main">
+            <header class="flex items-center gap-4 mb-6">
+                <button onclick="showPage('dashboardPage')" class="p-2 rounded-lg hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors">
+                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-left"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+                </button>
+                <h1 class="text-2xl font-bold text-main">Rekapan Absensi Lengkap</h1>
+            </header>
+            
+            <!-- Month Navigator -->
+            <div class="flex justify-between items-center mb-6 bg-white dark:bg-card p-4 rounded-2xl shadow-lg">
+                <button onclick="previousMonth()" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-slate-700"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-left"><path d="m15 18-6-6 6-6"/></svg></button>
+                <h2 id="currentMonthYear" class="text-xl font-semibold"></h2>
+                <button onclick="nextMonth()" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-slate-700"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right"><path d="m9 18 6-6-6-6"/></svg></button>
+            </div>
+
+            <!-- Summary Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                <div class="bg-white dark:bg-card p-4 rounded-2xl shadow-lg flex items-center gap-3"><div class="p-3 rounded-full bg-green-100 dark:bg-green-900"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check"><path d="M20 6 9 17l-5-5"/></svg></div><div><p id="summaryHadir" class="text-2xl font-bold">0</p><p class="text-sm text-secondary">Hadir</p></div></div>
+                <div class="bg-white dark:bg-card p-4 rounded-2xl shadow-lg flex items-center gap-3"><div class="p-3 rounded-full bg-yellow-100 dark:bg-yellow-900"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-activity"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div><div><p id="summarySakit" class="text-2xl font-bold">0</p><p class="text-sm text-secondary">Sakit</p></div></div>
+                <div class="bg-white dark:bg-card p-4 rounded-2xl shadow-lg flex items-center gap-3"><div class="p-3 rounded-full bg-blue-100 dark:bg-blue-900"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/><line x1="10" x2="8" y1="9" y2="9"/></svg></div><div><p id="summaryIzin" class="text-2xl font-bold">0</p><p class="text-sm text-secondary">Izin</p></div></div>
+                <div class="bg-white dark:bg-card p-4 rounded-2xl shadow-lg flex items-center gap-3"><div class="p-3 rounded-full bg-red-100 dark:bg-red-900"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x"><line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/></svg></div><div><p id="summaryAlpha" class="text-2xl font-bold">0</p><p class="text-sm text-secondary">Alpha</p></div></div>
+            </div>
+
+            <!-- Calendar and Chart -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+                <div class="lg:col-span-2 bg-white dark:bg-card p-6 rounded-2xl shadow-lg">
+                    <div id="calendar-header" class="grid grid-cols-7 text-center font-semibold text-sm text-secondary mb-2">
+                        <div>Min</div><div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div>
+                    </div>
+                    <div id="calendar-body" class="grid grid-cols-7 text-center">
+                        <!-- Calendar days will be generated by JS -->
+                    </div>
+                </div>
+                <div class="bg-white dark:bg-card p-6 rounded-2xl shadow-lg flex flex-col items-center justify-center">
+                    <h3 class="text-lg font-semibold mb-4">Grafik Kehadiran</h3>
+                    <div class="w-full max-w-[250px] h-[250px]">
+                        <canvas id="attendanceChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Detailed History -->
+             <div class="bg-white dark:bg-card p-6 rounded-2xl shadow-lg">
+                <h3 class="text-lg font-semibold mb-4">Riwayat Absen Bulan Ini</h3>
+                 <div class="overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead>
+                            <tr class="border-b border-custom">
+                                <th class="p-3 text-secondary">Tanggal</th>
+                                <th class="p-3 text-secondary">Status</th>
+                                <th class="p-3 text-secondary">Keterangan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyTableBody">
+                            <!-- History rows will be generated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- =================================================================== -->
+        <!--                         HALAMAN JADWAL                              -->
+        <!-- =================================================================== -->
+        <div id="jadwalPage" class="page p-4 md:p-6 bg-card text-main">
+            <header class="flex items-center gap-4 mb-6">
+                <button onclick="showPage('dashboardPage')" class="p-2 rounded-lg hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors">
+                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-left"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+                </button>
+                <h1 class="text-2xl font-bold text-main">Jadwal Pelajaran</h1>
+            </header>
+            <div class="bg-white dark:bg-card p-6 rounded-2xl shadow-lg space-y-4">
+                 <div class="p-4 border-l-4 border-sky-500 bg-sky-50 dark:bg-sky-900/30 rounded-r-lg">
+                     <p class="font-bold text-sky-800 dark:text-sky-300">07:00 - 08:30: Matematika</p>
+                     <p class="text-sm text-secondary">Ruang 101 - Ibu Siti</p>
+                 </div>
+                 <div class="p-4 border-l-4 border-emerald-500 bg-emerald-50 dark:bg-emerald-900/30 rounded-r-lg">
+                     <p class="font-bold text-emerald-800 dark:text-emerald-300">08:30 - 10:00: Bahasa Indonesia</p>
+                     <p class="text-sm text-secondary">Ruang 102 - Bapak Agus</p>
+                 </div>
+                 <div class="p-4 border-l-4 border-amber-500 bg-amber-50 dark:bg-amber-900/30 rounded-r-lg">
+                     <p class="font-bold text-amber-800 dark:text-amber-300">10:15 - 11:45: Fisika</p>
+                     <p class="text-sm text-secondary">Lab Fisika - Bapak Rudi</p>
+                 </div>
+            </div>
+        </div>
+
+        <!-- =================================================================== -->
+        <!--                      HALAMAN NOTIFIKASI                             -->
+        <!-- =================================================================== -->
+        <div id="notifikasiPage" class="page p-4 md:p-6 bg-card text-main">
+            <header class="flex items-center gap-4 mb-6">
+                <button onclick="showPage('dashboardPage')" class="p-2 rounded-lg hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors">
+                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-left"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+                </button>
+                <h1 class="text-2xl font-bold text-main">Pemberitahuan</h1>
+            </header>
+            <div class="bg-white dark:bg-card p-6 rounded-2xl shadow-lg space-y-4">
+                 <div class="flex items-start gap-4 p-4 bg-gray-50 dark:bg-slate-700 rounded-lg">
+                    <div class="w-10 h-10 bg-blue-100 dark:bg-blue-900 flex-shrink-0 rounded-full flex items-center justify-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-info"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                    </div>
+                    <div>
+                        <p class="font-semibold text-main">Pengumuman Libur Sekolah</p>
+                        <p class="text-sm text-secondary">Diberitahukan bahwa tanggal 10 Oktober 2025 adalah hari libur nasional. Kegiatan belajar mengajar akan dimulai kembali pada 11 Oktober.</p>
+                        <p class="text-xs text-secondary mt-1">Dari: Admin Sekolah - 2 hari yang lalu</p>
+                    </div>
+                </div>
+                <div class="flex items-start gap-4 p-4 bg-gray-50 dark:bg-slate-700 rounded-lg">
+                    <div class="w-10 h-10 bg-yellow-100 dark:bg-yellow-900 flex-shrink-0 rounded-full flex items-center justify-center">
+                         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-alert-triangle"><path d="m21.73 18-8-14a2 2 0 0 0-3.46 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+                    </div>
+                    <div>
+                        <p class="font-semibold text-main">Pengingat Tugas</p>
+                        <p class="text-sm text-secondary">Jangan lupa mengumpulkan tugas Matematika paling lambat besok jam 08:00 pagi.</p>
+                         <p class="text-xs text-secondary mt-1">Dari: Ibu Siti - 1 hari yang lalu</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- =================================================================== -->
+        <!--                         ADMIN DASHBOARD (SIMULATED)                 -->
+        <!-- =================================================================== -->
+        <div id="adminDashboardPage" class="page p-4 md:p-6 bg-card text-main">
+            <header class="flex justify-between items-center mb-8">
+                <div>
+                    <h1 class="text-2xl md:text-3xl font-bold">Dasbor Admin</h1>
+                    <p class="text-md text-secondary">Panel Kontrol Absensi</p>
+                </div>
+                 <button onclick="logout()" class="p-2 rounded-full hover:bg-red-100 dark:hover:bg-red-900/50 transition-colors">
+                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-log-out text-red-500"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+                </button>
+            </header>
+            
+            <main>
+                 <section class="bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-200 p-4 rounded-lg mb-8">
+                    <p class="font-semibold">Fitur Admin</p>
+                    <p class="text-sm">Fungsionalitas penuh dasbor admin (melihat data semua siswa, dll.) memerlukan konfigurasi Keamanan Tingkat Baris (RLS) di Supabase yang lebih kompleks dan tidak disertakan dalam versi ini.</p>
+                 </section>
+                 <!-- Stats Cepat -->
+                 <section class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+                     <div class="bg-white dark:bg-card p-4 rounded-2xl shadow-lg flex items-center gap-4">
+                        <div class="p-3 rounded-full bg-green-100 dark:bg-green-900"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-user-check"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg></div>
+                        <div><p class="text-2xl font-bold">--</p><p class="text-sm text-secondary">Sudah Absen</p></div>
+                    </div>
+                     <div class="bg-white dark:bg-card p-4 rounded-2xl shadow-lg flex items-center gap-4">
+                        <div class="p-3 rounded-full bg-red-100 dark:bg-red-900"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-user-x"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="17" x2="22" y1="8" y2="13"/><line x1="22" x2="17" y1="8" y2="13"/></svg></div>
+                        <div><p class="text-2xl font-bold">--</p><p class="text-sm text-secondary">Belum Absen</p></div>
+                    </div>
+                     <div class="bg-white dark:bg-card p-4 rounded-2xl shadow-lg flex items-center gap-4">
+                        <div class="p-3 rounded-full bg-blue-100 dark:bg-blue-900"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-users"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+                        <div><p class="text-2xl font-bold">--</p><p class="text-sm text-secondary">Total Pengguna</p></div>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!--                      MODALS & OVERLAYS                              -->
+    <!-- =================================================================== -->
+    <!-- Absen Modal -->
+    <div id="absenModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-white dark:bg-card text-main rounded-2xl shadow-xl w-full max-w-sm p-6 text-center transform transition-all scale-95 opacity-0" id="absenModalContent">
+            <h2 class="text-xl font-bold mb-2">Absensi Hari Ini</h2>
+            <p class="text-secondary mb-6">Pilih status kehadiran Anda.</p>
+            <div class="grid grid-cols-2 gap-4">
+                <button onclick="submitAbsen('Hadir')" class="flex flex-col items-center justify-center gap-2 p-4 bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 rounded-lg hover:bg-green-200 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check-circle"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+                    <span class="font-semibold">Hadir</span>
+                </button>
+                 <button onclick="submitAbsen('Sakit')" class="flex flex-col items-center justify-center gap-2 p-4 bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200 rounded-lg hover:bg-yellow-200 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thermometer-snowflake"><path d="M14 4h- complicaciones"/><path d="M10 4v9.5a2.5 2.5 0 0 0 5 0V4"/><path d="M2 12h5"/><path d="m5 9-3 3 3 3"/><path d="M20 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></svg>
+                    <span class="font-semibold">Sakit</span>
+                </button>
+                 <button onclick="submitAbsen('Izin')" class="flex flex-col items-center justify-center gap-2 p-4 bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200 rounded-lg hover:bg-blue-200 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/><line x1="10" x2="8" y1="9" y2="9"/></svg>
+                    <span class="font-semibold">Izin</span>
+                </button>
+                 <button onclick="submitAbsen('Alpha')" class="flex flex-col items-center justify-center gap-2 p-4 bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 rounded-lg hover:bg-red-200 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x-circle"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>
+                    <span class="font-semibold">Alpha</span>
+                </button>
+            </div>
+            <button onclick="hideAbsenModal()" class="mt-6 w-full text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">Batal</button>
+        </div>
+    </div>
+    
+    <!-- Custom Alert -->
+    <div id="customAlert" class="fixed top-5 right-5 bg-green-500 text-white py-2 px-5 rounded-lg shadow-lg transform translate-x-[120%] transition-transform duration-500 z-50">
+        <p id="alertMessage">Default Message</p>
+    </div>
+
+<script>
+    // Inisialisasi Supabase Client
+    const SUPABASE_URL = 'https://wnexzfiwjkexpxpmeyvt.supabase.co'; // Ganti dengan URL Supabase Anda
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InduZXh6Zml3amtleHB4cG1leXZ0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjA5MzI4MjEsImV4cCI6MjA3NjUwODgyMX0.R5W99XEk0RPGh6O93LkJU6xpmYDNcFUESYdCvdVTmSs'; // Ganti dengan Kunci Anon Anda
+
+    let supabase;
+    try {
+        if (SUPABASE_URL !== 'YOUR_SUPABASE_URL' && SUPABASE_ANON_KEY !== 'YOUR_SUPABASE_ANON_KEY') {
+            supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        } else {
+            console.warn("Supabase URL and Key not provided. App will run in offline mode.");
+        }
+    } catch(e) {
+        console.error("Error initializing Supabase:", e);
+    }
+    
+
+    // Global state variables
+    let currentPage = 'authPage';
+    let currentAuthForm = 'userLoginForm';
+    let currentDate = new Date();
+    let attendanceChartInstance = null;
+    let currentUser = null;
+
+    // Declare variables for DOM elements
+    let absenModal, absenModalContent, customAlert, alertMessage;
+
+    // ======================================================
+    // PAGE & FORM NAVIGATION
+    // ======================================================
+    function showPage(pageId) {
+        document.getElementById(currentPage).classList.remove('active');
+        document.getElementById(pageId).classList.add('active');
+        currentPage = pageId;
+        window.scrollTo(0, 0);
+
+        if (pageId === 'rekapAbsenPage') {
+            renderAttendancePage();
+        }
+    }
+    
+    function showAuthForm(formId) {
+        event.preventDefault();
+        document.getElementById(currentAuthForm).classList.remove('active');
+        const targetId = formId === 'userLogin' ? 'userLoginForm' : (formId === 'register' ? 'registerForm' : 'adminLoginForm');
+        document.getElementById(targetId).classList.add('active');
+        currentAuthForm = targetId;
+    }
+    
+    // ======================================================
+    // AUTHENTICATION (with Supabase)
+    // ======================================================
+    async function login(type) {
+        if (!supabase) {
+            showAlert('Supabase belum dikonfigurasi. Ikuti panduan setup.', 'error');
+            return;
+        }
+
+        if (type === 'user') {
+            toggleButtonLoader('login-button', true);
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+
+            const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+
+            if (error) {
+                showAlert(error.message, 'error');
+                toggleButtonLoader('login-button', false);
+                return;
+            }
+
+            await fetchAndSetUserData(data.user.id);
+            showAlert(`Login berhasil! Selamat datang, ${currentUser.full_name}.`, 'success');
+            showPage('dashboardPage');
+            toggleButtonLoader('login-button', false);
+
+        } else if (type === 'admin') {
+            // Admin login logic is simulated as it requires different RLS policies.
+            const username = document.getElementById('admin-email').value;
+            if (username === 'admin' && document.getElementById('admin-password').value === 'admin123') {
+                showAlert('Login admin berhasil (simulasi).', 'success');
+                showPage('adminDashboardPage');
+            } else {
+                showAlert('Username atau password admin salah.', 'error');
+            }
+        }
+    }
+    
+    async function fetchAndSetUserData(userId) {
+        if (!supabase || !userId) return;
+        
+        const { data, error } = await supabase
+            .from('profiles')
+            .select('full_name, role')
+            .eq('id', userId)
+            .single();
+
+        if (error) {
+            console.error('Error fetching profile:', error);
+            return;
+        }
+
+        currentUser = { id: userId, ...data };
+        updateDashboardHeader();
+    }
+    
+    function updateDashboardHeader() {
+        if (!currentUser) return;
+        document.getElementById('welcome-message').textContent = 'Selamat Datang';
+        document.getElementById('user-info').innerHTML = `${currentUser.full_name} | ${currentUser.role} | <span id="currentDate" class="font-medium"></span>`;
+        updateDate();
+    }
+
+    async function register() {
+        if (!supabase) {
+            showAlert('Supabase belum dikonfigurasi. Ikuti panduan setup.', 'error');
+            return;
+        }
+        toggleButtonLoader('register-button', true);
+
+        const fullName = document.getElementById('reg-nama').value;
+        const email = document.getElementById('reg-email').value;
+        const role = document.getElementById('reg-kelas').value;
+        const password = document.getElementById('reg-password').value;
+        
+        const { data, error } = await supabase.auth.signUp({
+            email,
+            password,
+            options: {
+                data: {
+                    full_name: fullName,
+                    role: role
+                }
+            }
+        });
+
+        if (error) {
+            showAlert(error.message, 'error');
+        } else {
+            showAlert('Pendaftaran berhasil! Cek email Anda untuk verifikasi.', 'success');
+            showAuthForm('userLogin');
+            // Clear form fields
+            document.getElementById('reg-nama').value = '';
+            document.getElementById('reg-email').value = '';
+            document.getElementById('reg-kelas').value = '';
+            document.getElementById('reg-password').value = '';
+        }
+        toggleButtonLoader('register-button', false);
+    }
+
+    async function logout() {
+        if (!supabase) return;
+        await supabase.auth.signOut();
+        currentUser = null;
+        showAlert('Anda telah logout.', 'info');
+        showPage('authPage');
+        showAuthForm('userLogin');
+    }
+
+    function toggleButtonLoader(buttonId, isLoading) {
+        const button = document.getElementById(buttonId);
+        const text = button.querySelector('.button-text');
+        const loader = button.querySelector('.loader');
+        if (isLoading) {
+            text.classList.add('hidden');
+            loader.classList.remove('hidden');
+            button.disabled = true;
+        } else {
+            text.classList.remove('hidden');
+            loader.classList.add('hidden');
+            button.disabled = false;
+        }
+    }
+    
+    // ======================================================
+    // THEME SWITCHER
+    // ======================================================
+    function toggleTheme() {
+        document.body.classList.toggle('dark');
+        const isDark = document.body.classList.contains('dark');
+        localStorage.setItem('theme', isDark ? 'dark' : 'light');
+        if (currentPage === 'rekapAbsenPage') renderAttendancePage(); // Re-render chart for new theme
+    }
+
+    function applyInitialTheme() {
+        if (localStorage.getItem('theme') === 'dark' || 
+           (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches && !localStorage.getItem('theme'))) {
+            document.body.classList.add('dark');
+        }
+    }
+    
+    // ======================================================
+    // ABSENSI MODAL & SUBMISSION
+    // ======================================================
+    function showAbsenModal() {
+        absenModal.classList.remove('hidden');
+        setTimeout(() => {
+            absenModalContent.classList.remove('scale-95', 'opacity-0');
+        }, 10);
+    }
+    
+    function hideAbsenModal() {
+        absenModalContent.classList.add('scale-95', 'opacity-0');
+        setTimeout(() => {
+            absenModal.classList.add('hidden');
+        }, 300);
+    }
+    
+    async function submitAbsen(status) {
+        if (!supabase || !currentUser) {
+             showAlert('Anda harus login untuk melakukan absensi.', 'error');
+             return;
+        }
+        const today = new Date().toISOString().slice(0, 10); // Format YYYY-MM-DD
+
+        // Cek apakah sudah ada absen hari ini, jika ada update, jika tidak insert.
+        const { data: existing, error: checkError } = await supabase
+            .from('attendance')
+            .select('id')
+            .eq('user_id', currentUser.id)
+            .eq('date', today)
+            .single();
+
+        let query;
+        if (existing) {
+             // Update
+            query = supabase.from('attendance')
+                .update({ status: status, note: "Absen diubah via aplikasi" })
+                .eq('id', existing.id);
+        } else {
+            // Insert
+            query = supabase.from('attendance').insert([
+                { user_id: currentUser.id, date: today, status: status, note: "Absen mandiri via aplikasi" }
+            ]);
+        }
+        
+        const { error } = await query;
+        
+        if (error) {
+            showAlert(`Gagal menyimpan absensi: ${error.message}`, 'error');
+        } else {
+            showAlert(`Absensi berhasil! Status: ${status}`, 'success');
+        }
+        hideAbsenModal();
+    }
+    
+    // ======================================================
+    // REKAPAN ABSEN PAGE LOGIC
+    // ======================================================
+    
+    const statusInfo = {
+        'Hadir': { color: 'bg-green-500', text: 'text-green-800 dark:text-green-200', bg: 'bg-green-100 dark:bg-green-900' },
+        'Sakit': { color: 'bg-yellow-500', text: 'text-yellow-800 dark:text-yellow-200', bg: 'bg-yellow-100 dark:bg-yellow-900' },
+        'Izin': { color: 'bg-blue-500', text: 'text-blue-800 dark:text-blue-200', bg: 'bg-blue-100 dark:bg-blue-900' },
+        'Alpha': { color: 'bg-red-500', text: 'text-red-800 dark:text-red-200', bg: 'bg-red-100 dark:bg-red-900' }
+    };
+    
+    async function renderAttendancePage() {
+        if (!supabase || !currentUser) {
+            showAlert('Silakan login untuk melihat rekapan.', 'info');
+            return;
+        }
+        const year = currentDate.getFullYear();
+        const month = currentDate.getMonth();
+
+        // Update Header
+        document.getElementById('currentMonthYear').textContent = new Date(year, month).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+        
+        // Fetch data for the current month from Supabase
+        const firstDayOfMonth = `${year}-${String(month + 1).padStart(2, '0')}-01`;
+        const lastDayOfMonth = new Date(year, month + 1, 0).toISOString().slice(0, 10);
+
+        const { data, error } = await supabase
+            .from('attendance')
+            .select('date, status, note')
+            .eq('user_id', currentUser.id)
+            .gte('date', firstDayOfMonth)
+            .lte('date', lastDayOfMonth);
+
+        if (error) {
+            showAlert(`Gagal memuat data: ${error.message}`, 'error');
+            return;
+        }
+
+        // Update Summary Cards & History Table
+        updateSummaryAndHistory(data);
+        // Render Calendar
+        renderCalendar(year, month, data);
+        // Render Chart
+        renderChart(data);
+    }
+
+    function updateSummaryAndHistory(attendanceRecords) {
+        const summary = { 'Hadir': 0, 'Sakit': 0, 'Izin': 0, 'Alpha': 0 };
+        const historyTableBody = document.getElementById('historyTableBody');
+        historyTableBody.innerHTML = '';
+
+        if (!attendanceRecords || attendanceRecords.length === 0) {
+            historyTableBody.innerHTML = `<tr><td colspan="3" class="text-center p-4 text-secondary">Tidak ada data absensi untuk bulan ini.</td></tr>`;
+        } else {
+             attendanceRecords.sort((a,b) => new Date(b.date) - new Date(a.date)).forEach((record) => {
+                if(summary[record.status] !== undefined) summary[record.status]++;
+                // JavaScript date parsing needs T00:00:00 for correct local time interpretation
+                const date = new Date(record.date + 'T00:00:00'); 
+                const info = statusInfo[record.status];
+                
+                const row = `
+                    <tr class="border-b border-custom">
+                        <td class="p-3">${date.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short' })}</td>
+                        <td class="p-3"><span class="px-2 py-1 text-xs font-semibold rounded-full ${info.bg} ${info.text}">${record.status}</span></td>
+                        <td class="p-3 text-secondary">${record.note || ''}</td>
+                    </tr>
+                `;
+                historyTableBody.innerHTML += row;
+            });
+        }
+        
+        document.getElementById('summaryHadir').textContent = summary.Hadir;
+        document.getElementById('summarySakit').textContent = summary.Sakit;
+        document.getElementById('summaryIzin').textContent = summary.Izin;
+        document.getElementById('summaryAlpha').textContent = summary.Alpha;
+    }
+
+    function renderCalendar(year, month, attendanceRecords) {
+        const calendarBody = document.getElementById('calendar-body');
+        calendarBody.innerHTML = '';
+        const firstDay = new Date(year, month, 1).getDay(); // Sunday - Saturday : 0 - 6
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        
+        const recordsMap = new Map(attendanceRecords.map(rec => [rec.date, rec]));
+
+        for (let i = 0; i < firstDay; i++) calendarBody.innerHTML += `<div></div>`;
+
+        for (let day = 1; day <= daysInMonth; day++) {
+            const today = new Date();
+            const isToday = day === today.getDate() && month === today.getMonth() && year === today.getFullYear();
+            const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            const record = recordsMap.get(dateKey);
+
+            let statusDot = '';
+            if (record) {
+                const statusColor = statusInfo[record.status]?.color || 'bg-gray-400';
+                statusDot = `<div class="status-dot absolute ${statusColor}"></div>`;
+            }
+            
+            calendarBody.innerHTML += `<div class="calendar-day relative h-12 flex items-center justify-center ${isToday ? 'today font-bold' : ''}">${day}${statusDot}</div>`;
+        }
+    }
+    
+    function renderChart(attendanceRecords) {
+        const ctx = document.getElementById('attendanceChart').getContext('2d');
+        const summary = { 'Hadir': 0, 'Sakit': 0, 'Izin': 0, 'Alpha': 0 };
+        if (attendanceRecords) {
+            attendanceRecords.forEach(rec => {
+                if(summary[rec.status] !== undefined) summary[rec.status]++;
+            });
+        }
+
+        const chartData = {
+            labels: ['Hadir', 'Sakit', 'Izin', 'Alpha'],
+            datasets: [{
+                data: [summary.Hadir, summary.Sakit, summary.Izin, summary.Alpha],
+                backgroundColor: ['#22c55e', '#f59e0b', '#3b82f6', '#ef4444'],
+                borderColor: document.body.classList.contains('dark') ? '#334155' : '#fff',
+                borderWidth: 2,
+            }]
+        };
+
+        if (attendanceChartInstance) attendanceChartInstance.destroy();
+        
+        attendanceChartInstance = new Chart(ctx, {
+            type: 'doughnut',
+            data: chartData,
+            options: {
+                responsive: true, maintainAspectRatio: false, cutout: '70%',
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            boxWidth: 12, padding: 15,
+                            color: document.body.classList.contains('dark') ? '#f1f5f9' : '#334155',
+                        }
+                    }
+                }
+            }
+        });
+    }
+    
+    function previousMonth() {
+        currentDate.setMonth(currentDate.getMonth() - 1);
+        renderAttendancePage();
+    }
+    
+    function nextMonth() {
+        currentDate.setMonth(currentDate.getMonth() + 1);
+        renderAttendancePage();
+    }
+    
+    // ======================================================
+    // CUSTOM ALERT
+    // ======================================================
+    function showAlert(message, type = 'success') {
+        alertMessage.textContent = message;
+        
+        customAlert.className = 'fixed top-5 right-5 text-white py-2 px-5 rounded-lg shadow-lg transform transition-transform duration-500 z-50';
+        customAlert.classList.add(type === 'success' ? 'bg-green-500' : (type === 'error' ? 'bg-red-500' : 'bg-sky-500'));
+        customAlert.classList.remove('translate-x-[120%]');
+        
+        setTimeout(() => {
+            customAlert.classList.add('translate-x-[120%]');
+        }, 4000);
+    }
+    
+    // ======================================================
+    // DATE & TIME
+    // ======================================================
+    function updateDate() {
+        const dateElement = document.getElementById('currentDate');
+        if (dateElement) {
+            const today = new Date();
+            dateElement.textContent = today.toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        }
+    }
+    
+    // ======================================================
+    // INITIALIZATION on DOMContentLoaded
+    // ======================================================
+    document.addEventListener('DOMContentLoaded', async () => {
+        absenModal = document.getElementById('absenModal');
+        absenModalContent = document.getElementById('absenModalContent');
+        customAlert = document.getElementById('customAlert');
+        alertMessage = document.getElementById('alertMessage');
+
+        lucide.createIcons();
+        applyInitialTheme();
+        updateDate();
+
+        absenModal.addEventListener('click', (event) => {
+            if (event.target === absenModal) hideAbsenModal();
+        });
+
+        // Check for existing session
+        if (supabase) {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (session) {
+                await fetchAndSetUserData(session.user.id);
+                showPage('dashboardPage');
+            }
+        }
+    });
+</script>
+
+</body>
+</html>
